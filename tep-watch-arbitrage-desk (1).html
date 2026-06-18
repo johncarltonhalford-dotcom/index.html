@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TEP 分布 · Watch Arbitrage Desk</title>
+<style>
+  :root{
+    --bg:#070b14;--panel:#0d1424;--panel2:#111a2e;--line:#1c2944;
+    --cyan:#4fc3f7;--cyan-dim:#2f7fb0;--ink:#e8f1fb;--mute:#7e93b3;
+    --good:#3ddc97;--cy:#4fc3f7;--warn:#f2b53c;--bad:#ff5d6c;
+    --mono:'SF Mono',ui-monospace,'Cascadia Mono','Roboto Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:
+      radial-gradient(1100px 600px at 78% -8%,rgba(79,195,247,.10),transparent 60%),
+      radial-gradient(900px 500px at 5% 110%,rgba(79,195,247,.06),transparent 60%),var(--bg);
+    color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1340px;margin:0 auto;padding:28px 20px 80px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:22px}
+  .brand .tag{font-family:var(--mono);font-size:11px;color:var(--cyan);text-shadow:0 0 14px rgba(79,195,247,.6);text-transform:uppercase;letter-spacing:3px}
+  .brand h1{margin:6px 0 0;font-size:26px;font-weight:700;letter-spacing:-.5px}
+  .brand h1 b{color:var(--cyan);text-shadow:0 0 22px rgba(79,195,247,.45)}
+  .sub{color:var(--mute);font-size:12.5px;max-width:580px;line-height:1.55;margin-top:8px}
+  .sub b{color:var(--ink)}
+  .kpis{display:flex;gap:12px;flex-wrap:wrap}
+  .kpi{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:12px 16px;min-width:124px}
+  .kpi .l{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--mute)}
+  .kpi .v{font-family:var(--mono);font-size:22px;font-weight:600;margin-top:4px}
+  .kpi .v.cy{color:var(--cyan);text-shadow:0 0 16px rgba(79,195,247,.4)}
+
+  .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}
+  .ctl label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:1.3px;color:var(--mute);margin-bottom:6px}
+  .ctl .row{display:flex;align-items:center;gap:6px}
+  .ctl .pre{color:var(--cyan-dim);font-family:var(--mono);font-size:13px}
+  input[type=number],input[type=text]{width:100%;background:#0a1120;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:9px 10px;font-family:var(--mono);font-size:13px;outline:none}
+  input:focus{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(79,195,247,.18)}
+
+  .tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .tbar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:10px}
+  .tbar h2{margin:0;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute);font-weight:600}
+  .right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .filter{display:flex;gap:4px}
+  .filter button{background:transparent;border:1px solid var(--line);color:var(--mute);font-family:var(--mono);font-size:10.5px;letter-spacing:.5px;padding:6px 9px;border-radius:7px;cursor:pointer}
+  .filter button.on{border-color:var(--cyan-dim);color:var(--cyan);background:rgba(79,195,247,.1)}
+  button.b{background:transparent;border:1px solid var(--cyan-dim);color:var(--cyan);font-family:var(--mono);font-size:11.5px;letter-spacing:.5px;padding:7px 12px;border-radius:8px;cursor:pointer;transition:.15s}
+  button.b:hover{background:rgba(79,195,247,.12);box-shadow:0 0 14px rgba(79,195,247,.25)}
+  button.b.ghost{border-color:var(--line);color:var(--mute)}
+  button.b.ghost:hover{border-color:var(--cyan-dim);color:var(--cyan)}
+
+  .scroll{overflow-x:auto;max-height:70vh;overflow-y:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:1240px}
+  thead th{position:sticky;top:0;background:var(--panel);z-index:2;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--mute);text-align:right;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+  thead th.l{text-align:left}
+  thead th.sortable:hover{color:var(--cyan)}
+  tbody td{padding:10px 14px;border-bottom:1px solid #131d33;text-align:right;font-family:var(--mono);white-space:nowrap}
+  tbody tr:hover{background:rgba(79,195,247,.04)}
+  td.model{text-align:left;font-family:Inter,sans-serif;min-width:200px}
+  td.model .ref{color:var(--mute);font-family:var(--mono);font-size:11px;margin-top:2px}
+  td.model .src{display:inline-block;font-size:9px;letter-spacing:.5px;padding:1px 6px;border-radius:5px;margin-top:5px;border:1px solid var(--line);color:var(--mute)}
+  td.model .src.wc{color:var(--cyan);border-color:var(--cyan-dim)}
+  .cellinput{width:100px;text-align:right;padding:7px 8px;font-size:12.5px}
+  .cellinput.buy{color:var(--cyan);width:118px}
+  .small{display:block;font-size:10px;color:var(--mute);margin-top:3px;font-family:var(--mono)}
+  .maxbuy{color:var(--ink)}
+  .net{font-weight:700;font-size:14px}
+  .net.good{color:var(--good);text-shadow:0 0 14px rgba(61,220,151,.35)}
+  .net.warn{color:var(--warn)}
+  .net.bad{color:var(--bad)}
+  .badge{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.7px;padding:4px 9px;border-radius:6px;border:1px solid}
+  .badge.good{color:var(--good);border-color:rgba(61,220,151,.4);background:rgba(61,220,151,.08)}
+  .badge.cy{color:var(--cy);border-color:rgba(79,195,247,.4);background:rgba(79,195,247,.08)}
+  .net.cy{color:var(--cy)}
+
+  /* executive brief + map */
+  .brief{display:grid;grid-template-columns:1fr 1fr;gap:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+  @media(max-width:900px){.brief{grid-template-columns:1fr}}
+  .brief-head{grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--cyan);text-shadow:0 0 14px rgba(79,195,247,.4);margin-bottom:-4px}
+  .brief-body p{margin:0 0 10px;font-size:12.5px;line-height:1.6;color:var(--ink)}
+  .brief-body p.muted{color:var(--mute)}
+  .brief-body b{color:var(--ink)}
+  .map-wrap{display:flex;flex-direction:column}
+  .map-title{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+  .map-title span{text-transform:none;letter-spacing:0;color:var(--cyan-dim)}
+  #oppmap{flex:1;min-height:230px}
+  #oppmap svg{width:100%;height:auto;display:block}
+  .dot{cursor:pointer;transition:opacity .15s}
+  .dot:hover{opacity:1!important;stroke:#fff;stroke-width:1.2}
+  .map-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:10.5px;color:var(--mute);font-family:var(--mono)}
+  .map-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  .map-legend .hint{color:var(--cyan-dim)}
+
+  .caret{display:inline-block;width:14px;color:var(--cyan-dim);cursor:pointer;font-size:10px;transition:transform .15s}
+  .caret.open{transform:rotate(90deg)}
+  .liq{font-weight:600}
+  .badge.play{font-size:10px}
+  tr.detailRow td{background:#0a1120;border-bottom:1px solid var(--line);font-family:Inter,sans-serif;text-align:left;padding:12px 18px;color:var(--mute);font-size:12px;line-height:1.6;white-space:normal}
+  tr.detailRow b{color:var(--ink)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 7px;border-radius:5px;border:1px solid var(--line);margin-right:6px}
+  .badge.warn{color:var(--warn);border-color:rgba(242,181,60,.4);background:rgba(242,181,60,.08)}
+  .badge.bad{color:var(--bad);border-color:rgba(255,93,108,.4);background:rgba(255,93,108,.08)}
+  .del{color:var(--mute);cursor:pointer;border:none;background:none;font-size:15px;padding:2px 6px}
+  .del:hover{color:var(--bad)}
+  .note{margin-top:16px;font-size:11.5px;color:var(--mute);line-height:1.65;border-left:2px solid var(--cyan-dim);padding:4px 0 4px 14px}
+  .note b{color:var(--ink)}
+  .note.warn{border-color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="tag">TEP 分布 · Sourcing Desk</div>
+      <h1>Watch <b>Arbitrage</b> Desk</h1>
+      <div class="sub"><b>US asking</b> = what dealers list at. <b>Your wholesale</b> = what a dealer pays you (their list ÷ markup). <b>Risk</b> = the discount under Japanese market you'd need to source it and still clear target. <b>Liquidity</b> = how fast it exits. <b>Play</b> fuses sourcing + exit into one call. Drop a real Japan quote into <b>Your buy ¥</b> for true net.</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Prime + Solid plays</div><div class="v cy" id="k-clears">–</div></div>
+      <div class="kpi"><div class="l">Total net (all)</div><div class="v" id="k-total">–</div></div>
+      <div class="kpi"><div class="l">Avg disc. needed</div><div class="v" id="k-disc">–</div></div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="ctl"><label>USD / JPY rate</label><div class="row"><span class="pre">¥</span><input type="number" id="fx" value="155" step="0.5"></div></div>
+    <div class="ctl"><label>Import tariff %</label><div class="row"><input type="number" id="tariff" value="15" step="0.5"><span class="pre">%</span></div></div>
+    <div class="ctl"><label>Freight + ins / unit</label><div class="row"><span class="pre">$</span><input type="number" id="freight" value="120" step="10"></div></div>
+    <div class="ctl"><label>Dealer markup %</label><div class="row"><input type="number" id="markup" value="22" step="1"><span class="pre">%</span></div></div>
+    <div class="ctl"><label>Profit target / flip</label><div class="row"><span class="pre">$</span><input type="number" id="target" value="1000" step="100"></div></div>
+  </div>
+
+  <div class="brief">
+    <div class="brief-head">Executive read — how to win this trade</div>
+    <div class="brief-body">
+      <p>The edge isn't price alone, it's <b>price you can source × how fast you can exit</b>. Two columns now drive every decision: <b style="color:var(--warn)">Risk (sourcing)</b> = the discount under market you'd need in Japan to hit your profit target, and <b style="color:var(--cyan)">Liquidity (exit)</b> = how fast the piece reconverts to cash. A fat margin you can't source, or can't resell for six months, is not an opportunity. The <b style="color:var(--good)">Play</b> badge fuses both into one call.</p>
+      <p class="muted">The hard truth from the tariff math: a flat profit target plus the 15% duty means most popular references need a <b>20%+ under-market</b> Japan buy just to clear — a discount authentic channels rarely give on hyped models. Your realistic lane is the <b>Opportunity Map's upper-left</b>: liquid pieces (Rolex sport, Omega, Cartier, Tudor) where even a modest discount clears, not the grails (Nautilus, Royal Oak) where you'd need a gap that doesn't exist.</p>
+    </div>
+    <div class="map-wrap">
+      <div class="map-title">Opportunity Map <span>· exit speed vs. sourcing difficulty · bubble = ticket size</span></div>
+      <div id="oppmap"></div>
+      <div class="map-legend">
+        <span><i style="background:var(--good)"></i>Prime</span>
+        <span><i style="background:var(--cyan)"></i>Solid</span>
+        <span><i style="background:var(--warn)"></i>Watch</span>
+        <span><i style="background:var(--bad)"></i>Pass</span>
+        <span class="hint">↖ upper-left = liquid &amp; easy to source = where you buy</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tablewrap">
+    <div class="tbar">
+      <h2>Full Catalog — Buy ¥ in · Net $ out</h2>
+      <div class="right">
+        <div class="filter" id="filter">
+          <button data-f="all" class="on">All</button>
+          <button data-f="lowrisk">Low risk</button>
+          <button data-f="rolex">Rolex</button>
+          <button data-f="patek">Patek</button>
+          <button data-f="ap">AP</button>
+        </div>
+        <button class="b" id="loadall">↻ Load all market data</button>
+        <button class="b ghost" id="update">Paste update</button>
+        <button class="b" id="reseed">Reset buys → ceiling</button>
+        <button class="b ghost" id="export">Export CSV</button>
+        <button class="b ghost" id="reset">Reset all</button>
+        <span id="loadStatus" style="font-family:var(--mono);font-size:11px;color:var(--good)"></span>
+      </div>
+    </div>
+    <div id="updatePanel" style="display:none;padding:14px 16px;border-bottom:1px solid var(--line);background:#0a1120">
+      <div style="font-size:11px;color:var(--mute);line-height:1.6;margin-bottom:8px">
+        Values are <b style="color:var(--ink)">single average</b> secondary-market prices (no high/low). For one-offs, paste <b style="color:var(--ink)">one per line</b> — each line needs a <b style="color:var(--cyan)">reference (or model name)</b> and the <b style="color:var(--cyan)">new value</b> (last number on the line wins). Examples:<br>
+        <span style="font-family:var(--mono);color:var(--cyan-dim)">126500LN 34500&nbsp;&nbsp;·&nbsp;&nbsp;5711/1A, 116200&nbsp;&nbsp;·&nbsp;&nbsp;Royal Oak 15510ST $47,800</span>
+      </div>
+      <textarea id="updateText" rows="6" placeholder="126500LN 34500&#10;5711/1A 116200&#10;WSSA0061 7250" style="width:100%;background:#070b14;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:10px;font-family:var(--mono);font-size:12.5px;outline:none;resize:vertical"></textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <button class="b" id="applyUpdate">Apply</button>
+        <button class="b ghost" id="cancelUpdate">Cancel</button>
+        <span id="updateStatus" style="font-family:var(--mono);font-size:11px;color:var(--mute)"></span>
+      </div>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th class="l">Model / Ref</th>
+          <th class="sortable" data-k="usValue">US asking price</th>
+          <th class="sortable" data-k="sellPrice">Your wholesale</th>
+          <th class="sortable" data-k="maxYenBase">Max buy ¥</th>
+          <th class="l">Your buy ¥</th>
+          <th class="sortable" data-k="net">Net @ target</th>
+          <th class="sortable" data-k="pctBase">Risk (sourcing)</th>
+          <th class="sortable" data-k="liqScore">Liquidity (exit)</th>
+          <th class="sortable" data-k="playScore">Play</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>US asking price</b> = what US dealers <i>list</i> them at (Chrono24 / listing markets, Jun 2026). <span style="color:var(--cyan)">WC</span> = sourced from current listings; <span style="color:var(--mute)">est</span> = grounded estimate — edit inline, or click the <span style="color:var(--cyan-dim)">▶</span> caret for a plain-English read. <b>Your wholesale</b> = asking ÷ (1 + dealer markup) — i.e. what a US dealer pays <i>you</i>, since they resell at asking and keep the markup. That floor is your negotiation anchor: a 22% markup means the dealer's cost is ~82% of their list, so that's the ceiling of what they'll pay you.
+  </div>
+  <div class="note warn">
+    <b>Risk (sourcing)</b> = discount under market you'd need in Japan to hit target — driven by your profit target. <b>Liquidity (exit)</b> = how fast it reconverts to cash. <b>Play</b> fuses both: <span style="color:var(--good)">PRIME</span> = liquid + buyable, <span style="color:var(--cy)">SOLID</span> = one strong axis, <span style="color:var(--warn)">WATCH</span> = thin on one side, <span style="color:var(--bad)">PASS / NO GO</span> = skip. Sort by Play, work top-down. The Opportunity Map's green corner is the same signal, visual.
+  </div>
+</div>
+
+<script>
+const SEED=[
+ ["Rolex","Submariner Date 126610LN",14500,"wc"],
+ ["Rolex","Submariner Date 126610LV Starbucks",16500,"est"],
+ ["Rolex","Submariner No-Date 124060",13000,"wc"],
+ ["Rolex","Submariner YG 126618LN",40000,"wc"],
+ ["Rolex","Sea-Dweller 126600",13500,"wc"],
+ ["Rolex","Deepsea 136660",14500,"wc"],
+ ["Rolex","GMT-Master II Pepsi 126710BLRO",43000,"wc"],
+ ["Rolex","GMT-Master II Batman 126710BLNR",17000,"wc"],
+ ["Rolex","GMT-Master II Sprite 126720VTNR",18500,"wc"],
+ ["Rolex","Daytona 126500LN White",38000,"wc"],
+ ["Rolex","Daytona 126500LN Black",33000,"wc"],
+ ["Rolex","Daytona YG 126508",45000,"est"],
+ ["Rolex","Daytona Platinum 126506",90000,"est"],
+ ["Rolex","Datejust 41 126334",12000,"wc"],
+ ["Rolex","Datejust 36 126200",8500,"wc"],
+ ["Rolex","Day-Date 40 228238 YG",45000,"wc"],
+ ["Rolex","Day-Date 40 228206 Platinum",76000,"wc"],
+ ["Rolex","Sky-Dweller 336934",22000,"wc"],
+ ["Rolex","Yacht-Master 40 126622",14000,"wc"],
+ ["Rolex","Yacht-Master 42 226659 WG",32000,"est"],
+ ["Rolex","Explorer 124270",7500,"wc"],
+ ["Rolex","Explorer II 226570",9500,"wc"],
+ ["Rolex","Oyster Perpetual 41 124300",8000,"wc"],
+ ["Rolex","Air-King 126900",7500,"wc"],
+ ["Rolex","1908 52508",16000,"est"],
+ ["Rolex","Land-Dweller 127334",48000,"wc"],
+ ["Patek Philippe","Nautilus 5711/1A",113650,"wc"],
+ ["Patek Philippe","Nautilus 5811/1G",150000,"wc"],
+ ["Patek Philippe","Nautilus 5712/1A",90000,"est"],
+ ["Patek Philippe","Nautilus 5980/1A Chrono",105000,"est"],
+ ["Patek Philippe","Nautilus 5726/1A Annual Cal",78000,"est"],
+ ["Patek Philippe","Aquanaut 5167A",58000,"est"],
+ ["Patek Philippe","Aquanaut 5168G",91111,"wc"],
+ ["Patek Philippe","Aquanaut 5164A Travel Time",65000,"est"],
+ ["Patek Philippe","Calatrava 5226G",42000,"est"],
+ ["Patek Philippe","Calatrava 6119G",34000,"est"],
+ ["Patek Philippe","World Time 5231J",90000,"est"],
+ ["Patek Philippe","Twenty~4 4910/1200A",30000,"est"],
+ ["Audemars Piguet","Royal Oak 15510ST",46224,"wc"],
+ ["Audemars Piguet","Royal Oak 15500ST",42000,"est"],
+ ["Audemars Piguet","Royal Oak 15450ST 37mm",36000,"est"],
+ ["Audemars Piguet","Royal Oak 16202ST Jumbo",75000,"est"],
+ ["Audemars Piguet","Royal Oak Chrono 26240ST",48000,"est"],
+ ["Audemars Piguet","Royal Oak Perpetual 26574ST",115000,"est"],
+ ["Audemars Piguet","RO Offshore 15710ST",18147,"wc"],
+ ["Audemars Piguet","RO Offshore Chrono 26470ST",32000,"est"],
+ ["Audemars Piguet","RO Offshore Diver 15720ST",34000,"est"],
+ ["Audemars Piguet","Code 11.59 Chrono 26393",30000,"est"],
+ ["Omega","Speedmaster Moonwatch 310.30.42.50.01.002",6500,"wc"],
+ ["Omega","Speedmaster Sapphire 310.30.42.50.01.001",8000,"est"],
+ ["Omega","Speedmaster Snoopy 310.32.42.50.02.001",14000,"est"],
+ ["Omega","Seamaster Diver 300M 210.30.42.20.03.001",5800,"wc"],
+ ["Omega","Seamaster Diver 300M Rubber 210.30.42.20.10.001",4990,"wc"],
+ ["Omega","Seamaster Aqua Terra 220.10.41.21.03.001",5200,"wc"],
+ ["Omega","Seamaster 300 234.30.41.21.01.001",5800,"wc"],
+ ["Omega","Planet Ocean 600M 215.30.44.21.01.001",6000,"wc"],
+ ["Omega","Seamaster PO Ultra Deep 215.30.46",9500,"wc"],
+ ["Cartier","Santos Large WSSA0018",8200,"wc"],
+ ["Cartier","Santos Large Blue WSSA0061",7500,"wc"],
+ ["Cartier","Santos Medium WSSA0029",6800,"wc"],
+ ["Cartier","Tank Louis WGTA0067",11500,"wc"],
+ ["Cartier","Tank Must WSTA0041",3500,"est"],
+ ["Cartier","Tank Americaine WGTA0133",11500,"wc"],
+ ["Cartier","Panthere Medium W2PN0007",6800,"wc"],
+ ["Cartier","Ballon Bleu 42 W69012Z4",7000,"wc"],
+ ["Tudor","Black Bay 58 79030N",3400,"wc"],
+ ["Tudor","Black Bay 54 79000N",3500,"wc"],
+ ["Tudor","Black Bay GMT 79830RB",4400,"wc"],
+ ["Tudor","Black Bay Chrono 79360N",4800,"wc"],
+ ["Tudor","Pelagos 39 25407N",4800,"wc"],
+ ["Tudor","Pelagos FXD 25707",4200,"wc"],
+ ["Tudor","Black Bay 36 S&G 79643",3500,"wc"],
+ ["Vacheron Constantin","Overseas 4500V/110A",25355,"wc"],
+ ["Vacheron Constantin","Overseas Chrono 5500V",42000,"est"],
+ ["Vacheron Constantin","Overseas 222 4200H",70000,"est"],
+ ["A. Lange & Sohne","Odysseus 363.179",55000,"est"],
+ ["A. Lange & Sohne","Lange 1 191.039",42000,"est"],
+ ["A. Lange & Sohne","Datograph 405.035",95000,"est"],
+ ["IWC","Portugieser Chrono IW371617",8000,"est"],
+ ["IWC","Portugieser Auto 42 IW501701",11000,"est"],
+ ["IWC","Big Pilot IW501001",12000,"est"],
+ ["IWC","Ingenieur 40 IW328903",13000,"est"],
+ ["Panerai","Luminor Marina PAM01312",7000,"est"],
+ ["Panerai","Submersible PAM00973",9000,"est"],
+ ["Panerai","Radiomir PAM00992",6500,"est"],
+ ["Grand Seiko","Snowflake SBGA211",5000,"est"],
+ ["Grand Seiko","Shunbun SBGA413",4800,"est"],
+ ["Grand Seiko","White Birch SLGH005",9500,"est"],
+ ["Jaeger-LeCoultre","Reverso Tribute Q3978480",9000,"est"],
+ ["Jaeger-LeCoultre","Master Control Date Q4018420",7000,"est"],
+ ["Jaeger-LeCoultre","Polaris Date Q9008471",7500,"est"],
+ ["Zenith","Chronomaster Sport 03.3100",9500,"est"],
+ ["Zenith","Defy Skyline 03.9300",8000,"est"],
+ ["Breitling","Navitimer B01 46 AB0137",6000,"est"],
+ ["Breitling","Premier B01 Chrono AB0118",4500,"est"],
+ ["Richard Mille","RM 011 Felipe Massa",160000,"est"],
+ ["Richard Mille","RM 35-02 Rafael Nadal",200000,"est"],
+];
+
+let rows=[], sortKey="playScore", sortDir=-1, filter="all";
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const yen=n=> n<=0?"—":"¥"+fmt(n);
+const usd=n=> (n<0?"-$":"$")+fmt(Math.abs(n));
+
+function G(){return{fx:+$('fx').value||155,tariff:(+$('tariff').value||0)/100,freight:+$('freight').value||0,
+  markup:(+$('markup').value||0)/100,target:+$('target').value||0};}
+function ceilingYen(usValue){const g=G(); const sp=usValue/(1+g.markup); const u=(sp-g.freight-g.target)/(1+g.tariff); return Math.max(0,u*g.fx);}
+
+function init(){
+  rows=SEED.map((s,i)=>{const r={id:i,brand:s[0],model:s[1],usValue:s[2],src:s[3],manual:false}; r.buyYen=Math.floor(ceilingYen(r.usValue)); return r;});
+  render();
+}
+function compute(r){
+  const g=G();
+  const sellPrice=r.usValue/(1+g.markup);
+  const maxUsdBase=(sellPrice-g.freight-g.target)/(1+g.tariff);
+  const maxYenBase=Math.max(0,maxUsdBase*g.fx);
+  const pctBase=maxUsdBase>0?maxUsdBase/r.usValue:-1;
+  const effBuyYen=r.manual?r.buyYen:Math.floor(maxYenBase);
+  const buyUsd=effBuyYen/g.fx;
+  const landed=buyUsd*(1+g.tariff)+g.freight;
+  const net=sellPrice-landed;
+  return {sellPrice,maxUsdBase,maxYenBase,pctBase,effBuyYen,buyUsd,landed,net};
+}
+
+// ---- Liquidity / exit model (modeled from Chrono24 H1-2025 demand data; not per-watch sourced) ----
+function liquidity(r){
+  const b=r.brand, m=r.model.toLowerCase(), v=r.usValue;
+  const pm=/(platinum| yg| wg|228206|228238|126508|126506|126618|5811\/1g|5168g|5226g|6119g|5231|odysseus 363|datograph)/.test(m);
+  let base, cat;
+  if(b==='Rolex'){base=88; cat='Rolex steel sport';}
+  else if(b==='Omega'){base=82; cat='Omega — deep, steady demand';}
+  else if(b==='Cartier'){base=80; cat='Cartier — surging dress icon';}
+  else if(b==='Tudor'){base=78; cat='Tudor — fast mid-luxury';}
+  else if(b==='Patek Philippe'){base=70; cat='Patek — high-ticket, cautious buyers';}
+  else if(b==='Audemars Piguet'){base=70; cat='AP — high-ticket, cautious buyers';}
+  else if(b==='Vacheron Constantin'){base=58; cat='VC Overseas — rising but thinner';}
+  else if(b==='Jaeger-LeCoultre'){base=58; cat='JLC — connoisseur demand';}
+  else if(b==='IWC'){base=54; cat='IWC — mid-luxury, flat values';}
+  else if(b==='Panerai'){base=50; cat='Panerai — softening demand';}
+  else if(b==='Grand Seiko'){base=55; cat='Grand Seiko — niche, growing';}
+  else if(b==='Breitling'){base=52; cat='Breitling — mid-luxury, flat values';}
+  else if(b==='Zenith'){base=48; cat='Zenith — thin secondary';}
+  else if(b==='A. Lange & Sohne'){base=50; cat='Lange — haute horlogerie, thin';}
+  else if(b==='Richard Mille'){base=42; cat='Richard Mille — niche, ultra-ticket';}
+  else {base=55; cat='Luxury';}
+  let s=base;
+  if(/(submariner|gmt-master|daytona|explorer|oyster perpetual|sea-dweller|deepsea|air-king|yacht-master|datejust|black bay|speedmaster|seamaster|santos|tank|royal oak 15|nautilus 57|nautilus 59|aquanaut 516|overseas)/.test(m)) s+=5;
+  if(/(126500|126710|land-dweller|5711|15510)/.test(m)) s+=4;
+  if(pm){s-=16; cat=cat.replace('steel sport','precious metal');}
+  if(v>30000) s-=6;
+  if(v>60000) s-=10;
+  if(v>120000) s-=12;
+  s=Math.max(12,Math.min(98,Math.round(s)));
+  let tier,days;
+  if(s>=80){tier='VERY HIGH';days='~1–2 wks';}
+  else if(s>=66){tier='HIGH';days='~2–4 wks';}
+  else if(s>=48){tier='MODERATE';days='~1–2 mos';}
+  else {tier='LOW';days='~2–6 mos';}
+  return {score:s,tier,days,cat};
+}
+function liqCls(s){return s>=80?'good':s>=66?'cy':s>=48?'warn':'bad';}
+
+// ---- Risk = sourcing difficulty vs market price ----
+function risk(c){if(c.maxUsdBase<=0)return{cls:'bad',txt:'NO GO'};const off=1-c.pctBase;if(off<=0.10)return{cls:'good',txt:'LOW'};if(off<=0.20)return{cls:'cy',txt:'MODERATE'};if(off<=0.30)return{cls:'warn',txt:'HIGH'};return{cls:'bad',txt:'VERY HIGH'};}
+function netCls(net){return net>0.5?'good':net<-0.5?'bad':'warn';}
+
+// ---- Play = composite of exit (liquidity) + sourcing ease ----
+function play(c,liq){
+  const off=c.maxUsdBase>0?(1-c.pctBase):1;
+  const sourceEase=c.maxUsdBase<=0?0:Math.max(0,Math.min(1,1-off/0.35));
+  const liqN=liq.score/100;
+  const score=Math.round(100*(0.5*liqN+0.5*sourceEase));
+  let cls,txt;
+  if(c.maxUsdBase<=0){cls='bad';txt='NO GO';}
+  else if(score>=68){cls='good';txt='PRIME';}
+  else if(score>=52){cls='cy';txt='SOLID';}
+  else if(score>=38){cls='warn';txt='WATCH';}
+  else{cls='bad';txt='PASS';}
+  const liquid=liq.score>=66, easy=c.maxUsdBase>0&&off<=0.20;
+  let reason;
+  if(c.maxUsdBase<=0) reason='No profit at this target — raise margin or skip.';
+  else if(liquid&&easy) reason='Fast exit and a realistic buy — deploy here.';
+  else if(liquid&&!easy) reason='Exits fast but needs a steep discount; only on a strong lot.';
+  else if(!liquid&&easy) reason='Buyable cheap enough, but slow to resell — capital sits.';
+  else reason='Slow exit and steep buy — not worth the lockup.';
+  return {score,cls,txt,reason};
+}
+
+function pass(r,c){if(filter==='all')return true; if(filter==='lowrisk')return c.maxUsdBase>0 && (1-c.pctBase)<=0.20; if(filter==='rolex')return r.brand==='Rolex'; if(filter==='patek')return r.brand==='Patek Philippe'; if(filter==='ap')return r.brand==='Audemars Piguet'; return true;}
+
+function summaryHTML(r,c,rk,liq,pl){
+  const off=c.maxUsdBase>0?((1-c.pctBase)*100).toFixed(0)+'%':'an impossible discount';
+  return `<b>${r.brand} ${r.model}</b> &nbsp;<span class="pill">${liq.cat}</span>`
+    +`<br><b>Exit:</b> ${liq.tier} liquidity — typically resells ${liq.days} wholesale (full papers/box assumed; missing docs can add weeks and a 10–25% haircut).`
+    +` &nbsp; <b>Sourcing:</b> you'd need ~${off} under its ${usd(r.usValue)} ask to net ${usd(G().target)} → <span style="color:var(--${rk.cls})">${rk.txt} risk</span>.`
+    +` &nbsp; <b>Play — ${pl.txt}:</b> ${pl.reason}`;
+}
+
+function rowHTML(r,c,liq,pl,rk){
+  const off=c.maxUsdBase>0?((1-c.pctBase)*100):null;
+  const offTxt=off===null?'<span style="color:var(--bad)">impossible</span>':`${off.toFixed(0)}% under mkt`;
+  return `<td class="model"><span class="caret" data-exp="${r.id}">▶</span><span style="display:inline-block;vertical-align:top"><div>${r.brand}</div><div class="ref">${r.model}</div><span class="src ${r.src}">${r.src==='wc'?'WC · sourced':'est'}</span></span></td>
+    <td><input class="cellinput" type="number" data-id="${r.id}" data-f="usValue" value="${r.usValue}"></td>
+    <td>${usd(c.sellPrice)}<span class="small">ask ÷ ${(1+(+$('markup').value)/100).toFixed(2)} (dealer floor)</span></td>
+    <td><span class="maxbuy">${yen(c.maxYenBase)}</span><span class="small">${offTxt}</span></td>
+    <td><input class="cellinput buy" type="number" data-id="${r.id}" data-f="buyYen" value="${c.effBuyYen}"><span class="small">${r.manual?'your quote':'= ceiling'} · ${usd(c.buyUsd)} landed ${usd(c.landed)}</span></td>
+    <td><span class="net ${netCls(c.net)}">${usd(c.net)}</span></td>
+    <td><span class="badge ${rk.cls}">${rk.txt}</span><span class="small">${c.maxUsdBase>0?((1-c.pctBase)*100).toFixed(0)+'% disc.':''}</span></td>
+    <td><span class="badge ${liqCls(liq.score)}">${liq.tier}</span><span class="small">${liq.days}</span></td>
+    <td><span class="badge play ${pl.cls}">${pl.txt}</span></td>
+    <td><button class="del" data-del="${r.id}">×</button></td>`;
+}
+
+function enrich(){return rows.map(r=>{const c=compute(r); const liq=liquidity(r); c.liqScore=liq.score; const pl=play(c,liq); c.playScore=pl.score; return {r,c,liq,pl,rk:risk(c)};});}
+
+function render(){
+  const en=enrich().filter(x=>pass(x.r,x.c));
+  en.sort((a,b)=>{const va=a.c[sortKey]??a.r[sortKey],vb=b.c[sortKey]??b.r[sortKey];return(va<vb?-1:va>vb?1:0)*sortDir;});
+  $('rows').innerHTML=en.map(x=>`<tr data-row="${x.r.id}">${rowHTML(x.r,x.c,x.liq,x.pl,x.rk)}</tr><tr class="detailRow" id="d-${x.r.id}" style="display:none"><td colspan="10">${summaryHTML(x.r,x.c,x.rk,x.liq,x.pl)}</td></tr>`).join('');
+  renderMap(en); kpis(); bind();
+}
+
+function kpis(){
+  const all=enrich();
+  $('k-clears').textContent=`${all.filter(x=>x.pl.txt==='PRIME'||x.pl.txt==='SOLID').length} / ${rows.length}`;
+  $('k-total').textContent=usd(all.reduce((a,b)=>a+b.c.net,0));
+  const discs=all.filter(x=>x.c.maxUsdBase>0).map(x=>1-x.c.pctBase);
+  $('k-disc').textContent=discs.length?`${(discs.reduce((a,b)=>a+b,0)/discs.length*100).toFixed(0)}% off`:'–';
+}
+
+function renderMap(en){
+  const W=480,H=250,padL=40,padR=14,padT=12,padB=30, plotW=W-padL-padR, plotH=H-padT-padB;
+  const xOff=o=>padL+Math.min(0.45,Math.max(0,o))/0.45*plotW;
+  const yLiq=s=>padT+(1-s/100)*plotH;
+  let grid='';
+  [0,10,20,30,40].forEach(p=>{const x=xOff(p/100); grid+=`<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT+plotH}" stroke="#16223c"/><text x="${x.toFixed(1)}" y="${H-14}" fill="#5a6c8c" font-size="9" text-anchor="middle" font-family="monospace">${p}%</text>`;});
+  [['V.HIGH',90],['HIGH',73],['MOD',57],['LOW',30]].forEach(([lab,s])=>{const y=yLiq(s); grid+=`<text x="4" y="${(y+3).toFixed(1)}" fill="#5a6c8c" font-size="8" font-family="monospace">${lab}</text>`;});
+  const shade=`<rect x="${padL}" y="${padT}" width="${(xOff(0.20)-padL).toFixed(1)}" height="${(yLiq(66)-padT).toFixed(1)}" fill="rgba(61,220,151,0.07)"/>`;
+  let dots='';
+  en.forEach(({r,c,liq,pl})=>{
+    const off=c.maxUsdBase>0?(1-c.pctBase):0.45;
+    const x=xOff(off), y=yLiq(liq.score);
+    const rad=3+Math.min(11,Math.sqrt(r.usValue)/38);
+    const col=pl.cls==='good'?'var(--good)':pl.cls==='cy'?'var(--cy)':pl.cls==='warn'?'var(--warn)':'var(--bad)';
+    dots+=`<circle class="dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="${col}" fill-opacity="0.72"><title>${r.brand} ${r.model} — ${liq.tier} liquidity · ${(off*100).toFixed(0)}% under mkt · ${pl.txt}</title></circle>`;
+  });
+  const axis=`<text x="${(padL+plotW/2).toFixed(1)}" y="${H-1}" fill="#7e93b3" font-size="9" text-anchor="middle" font-family="monospace">← easier to source        sourcing discount needed        harder →</text>`;
+  $('oppmap').innerHTML=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${shade}${grid}${dots}${axis}</svg>`;
+}
+
+function liveRow(tr,r){
+  const c=compute(r); const liq=liquidity(r); c.liqScore=liq.score; const pl=play(c,liq); const rk=risk(c); const td=tr.children;
+  td[2].innerHTML=`${usd(c.sellPrice)}<span class="small">ask ÷ ${(1+(+$('markup').value)/100).toFixed(2)} (dealer floor)</span>`;
+  const off=c.maxUsdBase>0?((1-c.pctBase)*100):null;
+  td[3].innerHTML=`<span class="maxbuy">${yen(c.maxYenBase)}</span><span class="small">${off===null?'<span style="color:var(--bad)">impossible</span>':off.toFixed(0)+'% under mkt'}</span>`;
+  td[4].querySelector('.small').innerHTML=`${r.manual?'your quote':'= ceiling'} · ${usd(c.buyUsd)} landed ${usd(c.landed)}`;
+  if(!r.manual) td[4].querySelector('input').value=c.effBuyYen;
+  td[5].innerHTML=`<span class="net ${netCls(c.net)}">${usd(c.net)}</span>`;
+  td[6].innerHTML=`<span class="badge ${rk.cls}">${rk.txt}</span><span class="small">${c.maxUsdBase>0?((1-c.pctBase)*100).toFixed(0)+'% disc.':''}</span>`;
+  td[7].innerHTML=`<span class="badge ${liqCls(liq.score)}">${liq.tier}</span><span class="small">${liq.days}</span>`;
+  td[8].innerHTML=`<span class="badge play ${pl.cls}">${pl.txt}</span>`;
+  const d=$('d-'+r.id); if(d&&d.style.display!=='none') d.firstElementChild.innerHTML=summaryHTML(r,c,rk,liq,pl);
+}
+
+function bind(){
+  document.querySelectorAll('.cellinput').forEach(inp=>inp.oninput=e=>{
+    const r=rows.find(x=>x.id===+e.target.dataset.id); const f=e.target.dataset.f; r[f]=+e.target.value||0;
+    if(f==='buyYen') r.manual=true;
+    liveRow(e.target.closest('tr'),r); kpis(); renderMapLight();
+  });
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{rows=rows.filter(x=>x.id!==+b.dataset.del); render();});
+  document.querySelectorAll('.caret').forEach(ct=>ct.onclick=e=>{
+    const id=+ct.dataset.exp, d=$('d-'+id), open=d.style.display==='none';
+    d.style.display=open?'table-row':'none'; ct.classList.toggle('open',open);
+    if(open){const r=rows.find(x=>x.id===id),c=compute(r),liq=liquidity(r); c.liqScore=liq.score; const pl=play(c,liq); d.firstElementChild.innerHTML=summaryHTML(r,c,risk(c),liq,pl);}
+  });
+}
+function renderMapLight(){renderMap(enrich().filter(x=>pass(x.r,x.c)));}
+
+['fx','tariff','freight','markup','target'].forEach(id=>$(id).oninput=render);
+document.querySelectorAll('th.sortable').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(sortKey===k)sortDir*=-1; else{sortKey=k;sortDir=-1;} render();});
+$('filter').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b)return; filter=b.dataset.f; [...$('filter').children].forEach(x=>x.classList.toggle('on',x===b)); render();});
+$('reseed').onclick=()=>{rows.forEach(r=>{r.manual=false; r.buyYen=Math.floor(ceilingYen(r.usValue));}); render();};
+
+$('loadall').onclick=()=>{
+  let n=0;
+  SEED.forEach(s=>{const r=rows.find(x=>x.brand===s[0]&&x.model===s[1]); if(r){r.usValue=s[2]; n++;}});
+  render();
+  const st=$('loadStatus'); st.textContent=`✓ ${n} average market values loaded`;
+  setTimeout(()=>{st.textContent='';},2500);
+};
+
+$('update').onclick=()=>{const p=$('updatePanel'); p.style.display=p.style.display==='none'?'block':'none'; if(p.style.display==='block'){$('updateText').focus(); $('updateStatus').textContent='';}};
+$('cancelUpdate').onclick=()=>{$('updatePanel').style.display='none';};
+$('applyUpdate').onclick=()=>{
+  const text=$('updateText').value;
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  let updated=0, missed=[];
+  lines.forEach(line=>{
+    const nums=line.match(/[\d][\d,]*\.?\d*/g);
+    if(!nums) return;
+    const val=parseFloat(nums[nums.length-1].replace(/,/g,''));
+    if(!isFinite(val)||val<100) return;
+    const low=line.toLowerCase();
+    let hit=rows.find(r=>r.model.toLowerCase().split(/[\s\/]+/).filter(t=>/\d/.test(t)&&t.length>=3).some(t=>low.includes(t)));
+    if(!hit) hit=rows.find(r=>low.includes(r.model.toLowerCase()));
+    if(hit){hit.usValue=Math.round(val); updated++;} else missed.push(line.slice(0,28));
+  });
+  render();
+  $('updateStatus').innerHTML=`<span style="color:var(--good)">${updated} updated</span>`+(missed.length?` · <span style="color:var(--warn)">${missed.length} unmatched</span>`:'');
+};
+$('reset').onclick=()=>{if(confirm('Reset all rows + buys to seeded catalog?'))init();};
+$('export').onclick=()=>{
+  const head=['Brand','Model','Source','US_mkt_USD','Target_sell_USD','Max_buy_YEN','Your_buy_YEN','Your_buy_USD','Landed_USD','Net_at_target_USD','Disc_needed','Sourcing_risk','Liquidity','Resell_time','Play'];
+  const lines=rows.map(r=>{const c=compute(r),liq=liquidity(r),pl=play(c,liq),rk=risk(c);
+    return [r.brand,r.model,r.src,r.usValue,Math.round(c.sellPrice),Math.round(c.maxYenBase),c.effBuyYen,
+      Math.round(c.buyUsd),Math.round(c.landed),Math.round(c.net),(c.maxUsdBase>0?((1-c.pctBase)*100).toFixed(0)+'%':'NA'),rk.txt,liq.tier,liq.days,pl.txt].map(x=>`"${x}"`).join(',');});
+  const blob=new Blob([[head.join(','),...lines].join('\n')],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='tep-watch-arbitrage.csv'; a.click();
+};
+init();
+</script>
+</body>
+</html>
